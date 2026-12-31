@@ -50,6 +50,10 @@ public class FloatingService extends Service {
         return t;
     }
 
+    int dp(float value) {
+        return (int)(value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
     void showPanel() {
         if (bubble != null) {
             try { wm.removeView(bubble); } catch(Exception e) {}
@@ -58,31 +62,34 @@ public class FloatingService extends Service {
 
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(1);
-        box.setPadding(12,12,12,12);
-        box.setBackground(shape(bg,25));
+        box.setPadding(dp(10),dp(10),dp(10),dp(10));
+        box.setBackground(shape(bg,dp(22)));
 
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
 
-        TextView title = text("CALCULATOR",16);
+        TextView title = text("CALCULATOR",17);
         title.setTypeface(null,Typeface.BOLD);
-        header.addView(title,new LinearLayout.LayoutParams(0,48,1));
+        title.setSingleLine(true);
+        header.addView(title,new LinearLayout.LayoutParams(0,dp(48),1));
 
         TextView mini = text("—",24);
         mini.setTextColor(Color.CYAN);
-        header.addView(mini,new LinearLayout.LayoutParams(45,48));
+        header.addView(mini,new LinearLayout.LayoutParams(dp(42),dp(48)));
 
         TextView close = text("×",27);
         close.setTextColor(Color.RED);
-        header.addView(close,new LinearLayout.LayoutParams(40,48));
+        header.addView(close,new LinearLayout.LayoutParams(dp(42),dp(48)));
 
         box.addView(header);
 
-        display = text("0",28);
+        display = text("0",30);
         display.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
-        display.setPadding(10,15,10,15);
-        display.setBackground(shape(Color.rgb(35,35,45),15));
-        box.addView(display,new LinearLayout.LayoutParams(-1,75));
+        display.setSingleLine(true);
+        display.setTextSize(30);
+        display.setPadding(dp(12),dp(10),dp(12),dp(10));
+        display.setBackground(shape(Color.rgb(35,35,45),dp(14)));
+        box.addView(display,new LinearLayout.LayoutParams(-1,dp(76)));
 
         String[][] keys = {
             {"C","⌫","%","÷"},
@@ -95,20 +102,38 @@ public class FloatingService extends Service {
         for (String[] row : keys) {
             LinearLayout line = new LinearLayout(this);
             line.setGravity(Gravity.CENTER);
+
             for (String key : row) {
-                TextView b = text(key,20);
+                TextView b = text(key,22);
+                b.setTypeface(null,Typeface.BOLD);
                 b.setBackground(shape(
-                    key.equals("=") ? accent : buttonBg,15));
-                LinearLayout.LayoutParams p =
-                    new LinearLayout.LayoutParams(0,52,1);
-                p.setMargins(3,4,3,4);
-                line.addView(b,p);
+                    key.equals("=") ? accent : buttonBg,dp(13)));
+
+                LinearLayout.LayoutParams lp =
+                    new LinearLayout.LayoutParams(0,dp(58),1);
+                lp.setMargins(dp(3),dp(4),dp(3),dp(4));
+
+                line.addView(b,lp);
                 b.setOnClickListener(v -> press(key));
             }
             box.addView(line);
         }
 
-        box.setOnTouchListener((v,e) -> {
+        panel = box;
+
+        panelParams = new WindowManager.LayoutParams(
+            dp(280),
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            PixelFormat.TRANSLUCENT
+        );
+
+        panelParams.gravity = Gravity.TOP|Gravity.LEFT;
+        panelParams.x = dp(20);
+        panelParams.y = dp(100);
+
+        header.setOnTouchListener((v,e) -> {
             if (e.getAction()==MotionEvent.ACTION_DOWN) {
                 downX=e.getRawX();
                 downY=e.getRawY();
@@ -116,29 +141,19 @@ public class FloatingService extends Service {
                 startY=panelParams.y;
                 return true;
             }
+
             if (e.getAction()==MotionEvent.ACTION_MOVE) {
                 panelParams.x=startX+(int)(e.getRawX()-downX);
                 panelParams.y=startY+(int)(e.getRawY()-downY);
                 wm.updateViewLayout(panel,panelParams);
                 return true;
             }
+
             return true;
         });
 
         mini.setOnClickListener(v -> minimize());
         close.setOnClickListener(v -> stopSelf());
-
-        panel=box;
-        panelParams=new WindowManager.LayoutParams(
-            300,
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
-            PixelFormat.TRANSLUCENT
-        );
-        panelParams.gravity=Gravity.TOP|Gravity.LEFT;
-        panelParams.x=30;
-        panelParams.y=120;
 
         wm.addView(panel,panelParams);
         minimized=false;
@@ -146,24 +161,25 @@ public class FloatingService extends Service {
 
     void minimize() {
         if(panel!=null) {
-            wm.removeView(panel);
+            try { wm.removeView(panel); } catch(Exception e) {}
             panel=null;
         }
 
-        TextView b=text("÷",27);
+        TextView b=text("÷",30);
         b.setTypeface(null,Typeface.BOLD);
-        b.setBackground(shape(accent,100));
+        b.setBackground(shape(accent,dp(100)));
         bubble=b;
 
         bubbleParams=new WindowManager.LayoutParams(
-            62,62,
+            dp(64),dp(64),
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT
         );
+
         bubbleParams.gravity=Gravity.TOP|Gravity.LEFT;
-        bubbleParams.x=20;
-        bubbleParams.y=200;
+        bubbleParams.x=dp(20);
+        bubbleParams.y=dp(200);
 
         b.setOnTouchListener((v,e)->{
             if(e.getAction()==MotionEvent.ACTION_DOWN){
@@ -173,15 +189,19 @@ public class FloatingService extends Service {
                 startY=bubbleParams.y;
                 return true;
             }
+
             if(e.getAction()==MotionEvent.ACTION_MOVE){
                 bubbleParams.x=startX+(int)(e.getRawX()-downX);
                 bubbleParams.y=startY+(int)(e.getRawY()-downY);
                 wm.updateViewLayout(bubble,bubbleParams);
                 return true;
             }
+
             if(e.getAction()==MotionEvent.ACTION_UP){
-                if(Math.abs(e.getRawX()-downX)<15 &&
-                   Math.abs(e.getRawY()-downY)<15) showPanel();
+                if(Math.abs(e.getRawX()-downX)<dp(15) &&
+                   Math.abs(e.getRawY()-downY)<dp(15)) {
+                    showPanel();
+                }
                 return true;
             }
             return true;
